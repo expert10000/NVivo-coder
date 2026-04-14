@@ -1,0 +1,727 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NVivo Coded Text Viewer</title>
+  <style>
+    :root {
+      --bg: #f2f5f9;
+      --panel: #ffffff;
+      --line: #d7dfeb;
+      --text: #11243d;
+      --muted: #58708d;
+      --accent: #165fb8;
+      --accent-soft: #eaf2ff;
+      --ok: #067647;
+      --warn: #9f5800;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font: 14px/1.45 "Segoe UI", Tahoma, Arial, sans-serif;
+      color: var(--text);
+      background: var(--bg);
+    }
+    header {
+      background: var(--panel);
+      border-bottom: 1px solid var(--line);
+      padding: 12px 14px;
+      display: grid;
+      gap: 8px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 18px;
+    }
+    .controls {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    button, input, textarea {
+      font: inherit;
+    }
+    button {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 6px 10px;
+      background: #fff;
+      color: var(--text);
+      cursor: pointer;
+    }
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    input[type="text"] {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 7px 10px;
+      min-width: 260px;
+      background: #fff;
+      color: var(--text);
+    }
+    .status {
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .layout {
+      padding: 10px;
+      display: grid;
+      gap: 10px;
+      grid-template-columns: 23% 33% 44%;
+      height: calc(100vh - 180px);
+      min-height: 430px;
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .panel h2 {
+      margin: 0;
+      font-size: 13px;
+      padding: 10px;
+      border-bottom: 1px solid var(--line);
+      background: #f7fbff;
+    }
+    .list {
+      list-style: none;
+      margin: 0;
+      padding: 8px;
+      min-height: 0;
+      overflow: auto;
+      display: grid;
+      gap: 6px;
+    }
+    .item {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fbfdff;
+      padding: 7px 8px;
+      cursor: pointer;
+    }
+    .item:hover {
+      border-color: #b9cde9;
+    }
+    .item.active {
+      background: var(--accent-soft);
+      border-color: #8db4e6;
+      box-shadow: inset 3px 0 0 #2a70c7;
+    }
+    .group {
+      background: #f3f7fc;
+      color: #274668;
+      border-style: dashed;
+      cursor: default;
+      font-weight: 700;
+    }
+    .name {
+      font-weight: 600;
+    }
+    .meta {
+      margin-top: 2px;
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .chip {
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 1px 7px;
+      background: #fff;
+      color: #425a77;
+      font-size: 11px;
+    }
+    .chip.ok {
+      border-color: #97d8be;
+      background: #f3fcf7;
+      color: var(--ok);
+    }
+    .chip.warn {
+      border-color: #f0d49e;
+      background: #fffaf2;
+      color: var(--warn);
+    }
+    .panel-tools {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--line);
+      display: grid;
+      gap: 8px;
+    }
+    textarea#mapInput {
+      width: 100%;
+      min-height: 110px;
+      resize: vertical;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px;
+      background: #fff;
+      color: var(--text);
+      font: 12px/1.4 Consolas, "Courier New", monospace;
+    }
+    .preview-meta {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    pre {
+      margin: 0;
+      min-height: 0;
+      height: 100%;
+      overflow: auto;
+      background: #0f1724;
+      color: #e5edf8;
+      padding: 12px;
+      font: 12px/1.45 Consolas, "SFMono-Regular", Menlo, Monaco, "Courier New", monospace;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .help {
+      border-top: 1px dashed var(--line);
+      padding: 8px 10px;
+      color: var(--muted);
+      font-size: 12px;
+      background: #fcfdff;
+    }
+    @media (max-width: 1200px) {
+      .layout {
+        height: auto;
+        grid-template-columns: 1fr;
+      }
+      .panel {
+        min-height: 280px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>NVivo Coded Text Viewer</h1>
+    <div class="controls">
+      <input id="fileInput" type="file" accept=".txt,.csv,text/plain">
+      <button id="loadBtn" class="primary">Load File</button>
+      <button id="tryTestBtn">Try `test.txt`</button>
+      <input id="searchInput" type="text" placeholder="Search coded text, code, ref, username...">
+      <button id="copyBtn">Copy Selected Text</button>
+    </div>
+    <div id="status" class="status">No file loaded.</div>
+  </header>
+
+  <main class="layout">
+    <section class="panel">
+      <h2>Code Filters</h2>
+      <div class="panel-tools">
+        <div class="meta">
+          <span class="chip ok" id="rowsChip">0 rows</span>
+          <span class="chip" id="visibleChip">0 visible</span>
+        </div>
+        <textarea id="mapInput" spellcheck="false" placeholder="Optional mapping by reference number (one per line):
+1 = K1_Problem_Definition
+2 = S3_Governance_Coordination
+3 = M1_Possible_Trace
+4 = Key_Quote"></textarea>
+        <button id="applyMapBtn">Apply Mapping</button>
+      </div>
+      <ul id="codeList" class="list"></ul>
+      <div class="help">Uses your node taxonomy (K, S, M, Support). Rows without detected/mapped code go to `Unassigned`.</div>
+    </section>
+
+    <section class="panel">
+      <h2>Rows</h2>
+      <ul id="rowList" class="list"></ul>
+    </section>
+
+    <section class="panel">
+      <h2>Preview</h2>
+      <div id="previewMeta" class="preview-meta">Select a row.</div>
+      <pre id="preview"></pre>
+    </section>
+  </main>
+
+  <script>
+    "use strict";
+
+    const CODE_GROUPS = [
+      {
+        group: "K_Cognitive_Normative",
+        codes: [
+          "K1_Problem_Definition",
+          "K2_Policy_Goals",
+          "K3_Policy_Instruments",
+          "K4_Normative_Assumptions"
+        ]
+      },
+      {
+        group: "S_Structural_Organizational",
+        codes: [
+          "S1_Institutionalization",
+          "S2_Juridification_Enforceability",
+          "S3_Governance_Coordination",
+          "S4_Mainstreaming",
+          "S5_Resources_Funding_Infrastructure",
+          "S6_Data_Monitoring_Indicators",
+          "S7_Contestation_Blockage_Retrenchment_Substitution"
+        ]
+      },
+      {
+        group: "MECH_TRACE",
+        codes: [
+          "M1_Possible_Trace",
+          "M2_Possible_Trace",
+          "M3_Possible_Trace",
+          "M4_Possible_Trace"
+        ]
+      },
+      {
+        group: "Support nodes",
+        codes: [
+          "Turning_Point",
+          "Clarification",
+          "Repetition",
+          "To_Check",
+          "Key_Quote"
+        ]
+      }
+    ];
+
+    const ALL_CODES = CODE_GROUPS.flatMap((g) => g.codes);
+    const ALIAS_TO_CODE = buildAliasMap();
+    const DETECT_ALIASES = [...ALIAS_TO_CODE.keys()].sort((a, b) => b.length - a.length);
+
+    const ui = {
+      fileInput: document.getElementById("fileInput"),
+      loadBtn: document.getElementById("loadBtn"),
+      tryTestBtn: document.getElementById("tryTestBtn"),
+      searchInput: document.getElementById("searchInput"),
+      copyBtn: document.getElementById("copyBtn"),
+      status: document.getElementById("status"),
+      mapInput: document.getElementById("mapInput"),
+      applyMapBtn: document.getElementById("applyMapBtn"),
+      rowsChip: document.getElementById("rowsChip"),
+      visibleChip: document.getElementById("visibleChip"),
+      codeList: document.getElementById("codeList"),
+      rowList: document.getElementById("rowList"),
+      previewMeta: document.getElementById("previewMeta"),
+      preview: document.getElementById("preview")
+    };
+
+    const state = {
+      rows: [],
+      selectedCode: "All",
+      selectedId: "",
+      search: "",
+      refCodeMap: {}
+    };
+
+    function safeText(v) {
+      if (v == null) return "";
+      return String(v);
+    }
+
+    function setStatus(msg) {
+      ui.status.textContent = msg;
+    }
+
+    function escapeHtml(s) {
+      return safeText(s)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    function shortPrefix(code) {
+      const m = safeText(code).match(/^([KSM]\d+)_/i);
+      return m ? m[1].toUpperCase() : "";
+    }
+
+    function buildAliasMap() {
+      const map = new Map();
+      for (const code of ALL_CODES) {
+        const c = code.toLowerCase();
+        map.set(c, code);
+        map.set(c.replace(/_/g, " "), code);
+        const short = shortPrefix(code);
+        if (short) {
+          map.set(short.toLowerCase(), code);
+        }
+      }
+      map.set("m3m", "M3_Possible_Trace");
+      return map;
+    }
+
+    function normalizeCode(code) {
+      const c = safeText(code).trim();
+      if (!c) return "";
+      const direct = ALIAS_TO_CODE.get(c.toLowerCase());
+      if (direct) return direct;
+      return "";
+    }
+
+    function parseRefMap(text) {
+      const out = {};
+      const lines = safeText(text).split(/\r?\n/);
+      for (const line of lines) {
+        const t = line.trim();
+        if (!t || t.startsWith("#")) continue;
+        const m = t.match(/^(\d+)\s*[:=]\s*(.+?)\s*$/);
+        if (!m) continue;
+        const code = normalizeCode(m[2]);
+        if (!code) continue;
+        out[m[1]] = code;
+      }
+      return out;
+    }
+
+    function parseCsvLoose(text) {
+      const rows = [];
+      let row = [];
+      let cell = "";
+      let i = 0;
+      let inQuote = false;
+      const raw = safeText(text).replace(/^\uFEFF/, "");
+
+      while (i < raw.length) {
+        const ch = raw[i];
+        const next = raw[i + 1];
+
+        if (inQuote) {
+          if (ch === '"' && next === '"') {
+            cell += '"';
+            i += 2;
+            continue;
+          }
+          if (ch === '"') {
+            inQuote = false;
+            i += 1;
+            continue;
+          }
+          cell += ch;
+          i += 1;
+          continue;
+        }
+
+        if (ch === '"') {
+          inQuote = true;
+          i += 1;
+          continue;
+        }
+        if (ch === ",") {
+          row.push(cell);
+          cell = "";
+          i += 1;
+          continue;
+        }
+        if (ch === "\r" || ch === "\n") {
+          row.push(cell);
+          rows.push(row);
+          row = [];
+          cell = "";
+          if (ch === "\r" && next === "\n") i += 2;
+          else i += 1;
+          continue;
+        }
+        cell += ch;
+        i += 1;
+      }
+      row.push(cell);
+      rows.push(row);
+      return rows;
+    }
+
+    function escapeRegex(s) {
+      return safeText(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    }
+
+    function detectCode(text) {
+      const t = safeText(text);
+      for (const alias of DETECT_ALIASES) {
+        const re = new RegExp("(^|[^A-Za-z0-9_])" + escapeRegex(alias) + "([^A-Za-z0-9_]|$)", "i");
+        if (re.test(t)) {
+          return ALIAS_TO_CODE.get(alias) || "";
+        }
+      }
+      return "";
+    }
+
+    function parseNvivoRows(text) {
+      const table = parseCsvLoose(text);
+      if (!table.length) return [];
+
+      let start = 0;
+      for (let i = 0; i < table.length; i += 1) {
+        if (safeText(table[i][0]).trim().toLowerCase() === "coded text") {
+          start = i + 1;
+          break;
+        }
+      }
+
+      const rows = [];
+      let carry = null;
+
+      for (let i = start; i < table.length; i += 1) {
+        const fields = table[i].map((x) => safeText(x));
+        const nonEmpty = fields.some((x) => x.trim() !== "");
+        if (!nonEmpty) continue;
+
+        if (fields.length === 1 && carry) {
+          carry.codedText += "\n" + fields[0];
+          continue;
+        }
+
+        if (fields.length < 11) {
+          if (carry) carry.codedText += "\n" + fields.join(",");
+          continue;
+        }
+
+        let packed = fields;
+        if (fields.length > 11) {
+          const tail = fields.slice(fields.length - 10);
+          const textFields = fields.slice(0, fields.length - 10);
+          packed = [textFields.join(",")].concat(tail);
+        }
+
+        const rec = {
+          id: "r" + (rows.length + 1),
+          codedText: packed[0],
+          referenceNumber: packed[1].trim(),
+          modifiedOn: packed[2].trim(),
+          initials: packed[3].trim(),
+          username: packed[4].trim(),
+          pctFile: packed[5].trim(),
+          pctCode: packed[6].trim(),
+          words: packed[7].trim(),
+          paragraphs: packed[8].trim(),
+          region: packed[9].trim(),
+          duration: packed[10].trim(),
+          detectedCode: "",
+          assignedCode: ""
+        };
+
+        rec.detectedCode = detectCode(rec.codedText);
+        rec.assignedCode = rec.detectedCode || "";
+        rows.push(rec);
+        carry = rec;
+      }
+      return rows;
+    }
+
+    function codeOf(rec) {
+      const byRef = state.refCodeMap[rec.referenceNumber];
+      if (byRef) return byRef;
+      if (rec.assignedCode) return rec.assignedCode;
+      return "Unassigned";
+    }
+
+    function matchesSearch(rec) {
+      if (!state.search) return true;
+      const q = state.search.toLowerCase();
+      const blob = [
+        rec.codedText,
+        rec.referenceNumber,
+        rec.modifiedOn,
+        rec.initials,
+        rec.username,
+        rec.words,
+        rec.paragraphs,
+        codeOf(rec)
+      ].join(" ").toLowerCase();
+      return blob.includes(q);
+    }
+
+    function visibleRows() {
+      return state.rows.filter((rec) => {
+        if (!matchesSearch(rec)) return false;
+        if (state.selectedCode === "All") return true;
+        return codeOf(rec) === state.selectedCode;
+      });
+    }
+
+    function codeBuckets() {
+      const map = new Map();
+      map.set("All", 0);
+      for (const code of ALL_CODES) map.set(code, 0);
+      map.set("Unassigned", 0);
+
+      for (const rec of state.rows) {
+        if (!matchesSearch(rec)) continue;
+        map.set("All", map.get("All") + 1);
+        const c = codeOf(rec);
+        if (!map.has(c)) map.set(c, 0);
+        map.set(c, map.get(c) + 1);
+      }
+      return map;
+    }
+
+    function selectedRow() {
+      return state.rows.find((r) => r.id === state.selectedId) || null;
+    }
+
+    function renderCodes() {
+      const buckets = codeBuckets();
+      ui.codeList.textContent = "";
+
+      const addCodeItem = (code) => {
+        const count = buckets.get(code) || 0;
+        const li = document.createElement("li");
+        li.className = "item" + (state.selectedCode === code ? " active" : "");
+        li.innerHTML = "<div class=\"name\"></div><div class=\"meta\"></div>";
+        li.querySelector(".name").textContent = code;
+        li.querySelector(".meta").innerHTML = "<span class=\"chip\">" + count + " rows</span>";
+        li.addEventListener("click", () => {
+          state.selectedCode = code;
+          const vis = visibleRows();
+          state.selectedId = vis.length ? vis[0].id : "";
+          render();
+        });
+        ui.codeList.appendChild(li);
+      };
+
+      addCodeItem("All");
+
+      for (const grp of CODE_GROUPS) {
+        const g = document.createElement("li");
+        g.className = "item group";
+        g.innerHTML = "<div class=\"name\"></div>";
+        g.querySelector(".name").textContent = grp.group;
+        ui.codeList.appendChild(g);
+        for (const code of grp.codes) {
+          addCodeItem(code);
+        }
+      }
+
+      addCodeItem("Unassigned");
+    }
+
+    function renderRows() {
+      const vis = visibleRows();
+      ui.rowList.textContent = "";
+      if (!vis.length) {
+        state.selectedId = "";
+      } else if (!state.selectedId || !vis.some((r) => r.id === state.selectedId)) {
+        state.selectedId = vis[0].id;
+      }
+
+      for (const rec of vis) {
+        const li = document.createElement("li");
+        li.className = "item" + (state.selectedId === rec.id ? " active" : "");
+        const snippet = rec.codedText.replace(/\s+/g, " ").trim().slice(0, 190);
+        li.innerHTML = "<div class=\"name\"></div><div class=\"meta\"></div>";
+        li.querySelector(".name").textContent = snippet || "(empty)";
+        li.querySelector(".meta").innerHTML =
+          "<span class=\"chip ok\">" + escapeHtml(codeOf(rec)) + "</span>" +
+          (rec.referenceNumber ? "<span class=\"chip\">Ref " + escapeHtml(rec.referenceNumber) + "</span>" : "") +
+          (rec.words ? "<span class=\"chip\">" + escapeHtml(rec.words) + " words</span>" : "") +
+          (rec.username ? "<span class=\"chip\">" + escapeHtml(rec.username) + "</span>" : "");
+        li.addEventListener("click", () => {
+          state.selectedId = rec.id;
+          renderPreview();
+          renderRows();
+        });
+        ui.rowList.appendChild(li);
+      }
+      ui.visibleChip.textContent = vis.length + " visible";
+    }
+
+    function renderPreview() {
+      const rec = selectedRow();
+      if (!rec) {
+        ui.previewMeta.textContent = "Select a row.";
+        ui.preview.textContent = "";
+        return;
+      }
+      const c = codeOf(rec);
+      ui.previewMeta.innerHTML =
+        "<span><strong>Code:</strong> " + escapeHtml(c) + "</span>" +
+        (rec.referenceNumber ? "<span><strong>Reference:</strong> " + escapeHtml(rec.referenceNumber) + "</span>" : "") +
+        (rec.modifiedOn ? "<span><strong>Modified:</strong> " + escapeHtml(rec.modifiedOn) + "</span>" : "") +
+        (rec.initials ? "<span><strong>Initials:</strong> " + escapeHtml(rec.initials) + "</span>" : "") +
+        (rec.username ? "<span><strong>User:</strong> " + escapeHtml(rec.username) + "</span>" : "") +
+        (rec.words ? "<span><strong>Words:</strong> " + escapeHtml(rec.words) + "</span>" : "") +
+        (rec.paragraphs ? "<span><strong>Paragraphs:</strong> " + escapeHtml(rec.paragraphs) + "</span>" : "");
+      ui.preview.textContent = rec.codedText;
+    }
+
+    function render() {
+      ui.rowsChip.textContent = state.rows.length + " rows";
+      renderCodes();
+      renderRows();
+      renderPreview();
+    }
+
+    function loadFromText(text, sourceName) {
+      const started = performance.now();
+      const rows = parseNvivoRows(text);
+      state.rows = rows;
+      state.selectedCode = "All";
+      state.selectedId = rows.length ? rows[0].id : "";
+      const elapsed = Math.max(1, Math.round(performance.now() - started));
+      setStatus("Loaded " + rows.length + " rows from " + sourceName + " in " + elapsed + " ms.");
+      render();
+    }
+
+    async function loadSelectedFile() {
+      const f = ui.fileInput.files && ui.fileInput.files[0];
+      if (!f) {
+        setStatus("Select a .txt/.csv file first.");
+        return;
+      }
+      try {
+        const text = await f.text();
+        loadFromText(text, f.name);
+      } catch (error) {
+        setStatus("Failed to read file: " + String((error && error.message) || error));
+      }
+    }
+
+    async function tryLoadTestTxt() {
+      try {
+        const res = await fetch("test.txt", { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const txt = await res.text();
+        loadFromText(txt, "test.txt");
+      } catch (error) {
+        setStatus("Could not auto-load test.txt. Use file picker. " + String((error && error.message) || error));
+      }
+    }
+
+    ui.loadBtn.addEventListener("click", loadSelectedFile);
+    ui.tryTestBtn.addEventListener("click", tryLoadTestTxt);
+    ui.searchInput.addEventListener("input", () => {
+      state.search = ui.searchInput.value.trim();
+      render();
+    });
+    ui.applyMapBtn.addEventListener("click", () => {
+      state.refCodeMap = parseRefMap(ui.mapInput.value);
+      render();
+      const mapped = Object.keys(state.refCodeMap).length;
+      setStatus("Applied mapping for " + mapped + " reference numbers.");
+    });
+    ui.copyBtn.addEventListener("click", async () => {
+      const rec = selectedRow();
+      if (!rec) return;
+      try {
+        await navigator.clipboard.writeText(rec.codedText);
+        setStatus("Copied selected coded text.");
+      } catch (_) {
+        setStatus("Clipboard blocked by browser. Copy manually from preview.");
+      }
+    });
+
+    render();
+  </script>
+</body>
+</html>
